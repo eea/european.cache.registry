@@ -1,13 +1,10 @@
 import logging
-import sys
 import sentry_sdk
 
 import flask
 from flask_migrate import Migrate
 
 from cache_registry.api import api, api_manager
-from cache_registry.admin import admin
-from cache_registry.debug_sql import sql_debug
 from cache_registry.manager import utils_manager
 from cache_registry.match import match_manager
 from cache_registry.misc import misc
@@ -19,7 +16,7 @@ DEFAULT_CONFIG = {
     "API_URL_FGAS": "http://example.com/rest/api",
     "API_URL_ODS": "http://example.com/rest/api",
     "BDR_API_URL": "http://example.com/api",
-    "HTTPS_VERIFY": None,
+    "HTTPS_VERIFY": True,
     "SEND_MATCHING_MAILS": False,
 }
 
@@ -54,17 +51,15 @@ def create_app(config={}):
     migrate.init_app(app, db)
     app.register_blueprint(api)
     app.register_blueprint(misc)
-    admin.init_app(app)
     create_logger(app)
     if app.config.get("SENTRY_DSN"):
         import sentry_sdk
+
         sentry_sdk.init(
             dsn=app.config.get("SENTRY_DSN"),
             send_default_pii=True,
         )
 
-    if app.config.get("DEBUG") and "testsuite" not in sys.argv:
-        app.after_request(sql_debug)
     return app
 
 

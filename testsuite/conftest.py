@@ -7,7 +7,10 @@ from cache_registry.sync.utils import loaddata
 
 from instance.settings import FGAS, ODS
 
+API_TOKEN = "test-api-token"
+
 TEST_CONFIG = {
+    "API_TOKEN": API_TOKEN,
     "DEBUG": True,
     "SERVER_NAME": "noname",
     "BDR_ENDPOINT_URL": "",
@@ -52,5 +55,10 @@ def app(request):
 
 @fixture
 def client(app):
-    client = TestApp(app)
+    client = TestApp(app, extra_environ={"HTTP_AUTHORIZATION": API_TOKEN})
     return client
+
+
+@fixture
+def anonymous_client(app):
+    return TestApp(app)

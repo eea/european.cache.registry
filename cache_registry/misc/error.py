@@ -1,6 +1,6 @@
-from flask.views import MethodView
+from cache_registry.api.views import ApiView
 
 
-class CrashMe(MethodView):
+class CrashMe(ApiView):
     def get(self):
         raise RuntimeError("Crashing as requested by you")

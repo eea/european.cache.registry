@@ -4,16 +4,16 @@ from openpyxl import Workbook
 from tempfile import NamedTemporaryFile
 
 from flask import Response
-from flask.views import MethodView
 
 from cache_registry.api.undertaking import UndertakingListView
+from cache_registry.api.views import ApiView
 from cache_registry.match import get_all_non_candidates
 from cache_registry.models import User
 
 MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-class UndertakingListExport(MethodView):
+class UndertakingListExport(ApiView):
 
     COLUMNS = {
         "company_id": "company_id",
@@ -107,7 +107,7 @@ class UndertakingListExport(MethodView):
             return response
 
 
-class UserListExport(MethodView):
+class UserListExport(ApiView):
     COLUMNS = [
         "username",
         "companyname",
@@ -150,7 +150,7 @@ class UserListExport(MethodView):
             return response
 
 
-class UserListExportJSON(MethodView):
+class UserListExportJSON(ApiView):
     def get(self, **kwargs):
         users = User.query.all()
 

@@ -2,4 +2,16 @@
 .travis*
 Dockerfile
 docker-compose.yml
-rancher-compose.yml
+rancher-compose.yml.secret
+.secret.*
+!.secret.example
+instance/extra/localsettings.py
+docker/init.sql
+docker-compose.*.yml
+*.log
+.coverage
+.pytest_cache
+__pycache__
+celerybeat-schedule
+.DS_Store
+.idea

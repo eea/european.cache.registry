@@ -6,7 +6,6 @@ import urllib.parse
 from datetime import datetime
 from io import BytesIO
 from scrapy.selector import Selector
-from urllib.request import urlopen
 from zipfile import ZipFile
 
 from flask import current_app
@@ -17,6 +16,9 @@ from cache_registry.models import (
     Undertaking,
 )
 from cache_registry.sync import sync_manager
+
+# Upper bound for the uncompressed stocks JSON, to refuse zip bombs.
+MAX_STOCKS_FILE_SIZE = 200 * 1024 * 1024
 
 
 @sync_manager.command("stocks")
@@ -74,12 +76,19 @@ def call_stocks(year=None):
     ssl_verify = current_app.config["HTTPS_VERIFY"]
     response = requests.get(url, headers=headers, verify=ssl_verify)
     a_href = Selector(response=response).xpath("//a/@href").get()
-    resp_file = urlopen(a_href)
-    data = resp_file.read()
+    if not a_href:
+        raise ValueError("No download link found in the stocks API response.")
+    download_url = urllib.parse.urljoin(url, a_href)
+    if urllib.parse.urlparse(download_url).scheme not in ("http", "https"):
+        raise ValueError(f"Refusing to download stocks from {download_url!r}.")
+    download = requests.get(download_url, verify=ssl_verify, timeout=300)
+    download.raise_for_status()
 
-    myzip = ZipFile(BytesIO(data))
-    file_name = myzip.namelist()[0]
-    res = myzip.open(file_name).read()
+    myzip = ZipFile(BytesIO(download.content))
+    zip_info = myzip.infolist()[0]
+    if zip_info.file_size > MAX_STOCKS_FILE_SIZE:
+        raise ValueError(f"Stocks file too large: {zip_info.file_size} bytes.")
+    res = myzip.open(zip_info).read()
     json_data = json.loads(res)
     stocks = Stock.query.all()
     stocks_count = len(stocks)

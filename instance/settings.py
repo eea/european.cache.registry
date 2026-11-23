@@ -56,8 +56,10 @@ MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
 MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
 MAILS_SENDER_NAME = os.environ.get("MAILS_SENDER_NAME", "Help Desk")
 
-# set it to False to disable
-HTTPS_VERIFY = True if os.environ.get("HTTPS_VERIFY", "") in ("True", "true") else False
+# TLS certificate verification for outgoing requests: on unless explicitly
+# disabled with HTTPS_VERIFY=False. For internal CAs, set REQUESTS_CA_BUNDLE
+# (read from the environment by requests) instead of disabling it.
+HTTPS_VERIFY = os.environ.get("HTTPS_VERIFY", "") not in ("False", "false", "0")
 REQUESTS_CA_BUNDLE = os.environ.get("REQUESTS_CA_BUNDLE", "")
 
 # this switch tells if companies with no matching candidates are automatically

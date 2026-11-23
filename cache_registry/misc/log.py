@@ -57,6 +57,8 @@ class CheckSyncLogsView(MethodView):
             .order_by(desc(OrganizationLog.execution_time))
             .first()
         )
+        if not latest_log:
+            return Response("failed", status=500)
         now = datetime.now().replace(tzinfo=latest_log.execution_time.tzinfo)
         time = now - latest_log.execution_time
         if 3600 - time.seconds < 0:

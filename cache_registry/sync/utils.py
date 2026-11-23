@@ -181,6 +181,16 @@ def update_ms_accreditation_issuing_countries(obj, ms_accreditation):
             obj.ms_accreditation_issuing_countries.remove(country)
 
 
+def _get_model(name):
+    """Resolve a fixture's model name to a model class (no eval)."""
+    import cache_registry.models as models
+
+    model = getattr(models, name, None)
+    if not (isinstance(model, type) and issubclass(model, db.Model)):
+        raise ValueError(f"Unknown model in fixture: {name!r}")
+    return model
+
+
 def loaddata(fixture, session=None):
     if not os.path.isfile(fixture):
         print("Please provide a fixture file name")
@@ -197,10 +207,12 @@ def loaddata(fixture, session=None):
     session.commit()
     for object in objects:
         database_object = (
-            eval(object["model"]).query.filter_by(id=object["fields"]["id"]).first()
+            _get_model(object["model"])
+            .query.filter_by(id=object["fields"]["id"])
+            .first()
         )
         if not database_object:
-            session.add(eval(object["model"])(**object["fields"]))
+            session.add(_get_model(object["model"])(**object["fields"]))
             session.commit()
         else:
             for key, value in object["fields"].items():
@@ -213,7 +225,7 @@ def _loaddata_in_migration(objects, session):
     connection = session.connection()
     tables = {}
     for object in objects:
-        tablename = eval(object["model"]).__tablename__
+        tablename = _get_model(object["model"]).__tablename__
         if tablename not in tables:
             tables[tablename] = sa.Table(
                 tablename, sa.MetaData(), autoload_with=connection
@@ -240,7 +252,9 @@ def get_fixture_objects(file):
         return json.loads(f.read())
 
 
-def get_last_update(days, updated_since, domain=FGAS, model_name=Undertaking, fetch_last_day_only=False):
+def get_last_update(
+    days, updated_since, domain=FGAS, model_name=Undertaking, fetch_last_day_only=False
+):
     if fetch_last_day_only:
         return datetime.now()
     if updated_since:

@@ -1,6 +1,7 @@
 import contextlib
 from io import StringIO
 import sys
+import threading
 
 from flask import request
 
@@ -19,13 +20,48 @@ from cache_registry.sync.commands import (
 )
 
 
+class _ThreadLocalStdout:
+    """sys.stdout replacement that sends prints to a per-thread buffer.
+
+    The sync commands report progress with print(). Swapping sys.stdout
+    directly is process-wide, so with a threaded server one request's
+    response could include another request's output. With this proxy each
+    thread only captures its own prints; other threads write to the original
+    stream.
+    """
+
+    def __init__(self, default):
+        self._default = default
+        self._local = threading.local()
+
+    def _target(self):
+        return getattr(self._local, "buffer", None) or self._default
+
+    def write(self, data):
+        return self._target().write(data)
+
+    def flush(self):
+        return self._target().flush()
+
+    def __getattr__(self, name):
+        return getattr(self._target(), name)
+
+
+_install_lock = threading.Lock()
+
+
 @contextlib.contextmanager
 def stdout_redirect(where):
-    sys.stdout = where
+    with _install_lock:
+        if not isinstance(sys.stdout, _ThreadLocalStdout):
+            sys.stdout = _ThreadLocalStdout(sys.stdout)
+        proxy = sys.stdout
+    previous = getattr(proxy._local, "buffer", None)
+    proxy._local.buffer = where
     try:
         yield where
     finally:
-        sys.stdout = sys.__stdout__
+        proxy._local.buffer = previous
 
 
 class MgmtCommand(ApiView):

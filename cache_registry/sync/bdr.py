@@ -34,7 +34,7 @@ def do_bdr_request(url, params=None, method="get"):
         error_message = f"BDR was unreachable - {datetime.now()}"
         current_app.logger.warning(error_message)
         print(error_message)
-        if sentry_sdk.Hub.current.client is not None:
+        if sentry_sdk.get_client().is_active():
             sentry_sdk.capture_message(error_message)
 
     return response
@@ -168,6 +168,6 @@ def update_bdr_col_name(undertaking):
     if error_message:
         current_app.logger.warning(error_message)
         print(error_message)
-        if sentry_sdk.Hub.current.client is not None:
+        if sentry_sdk.get_client().is_active():
             sentry_sdk.capture_message(error_message)
     return not error_message
