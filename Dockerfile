@@ -1,22 +1,58 @@
 ARG REQFILE=requirements-prod.txt
 
-FROM python:3.13-slim
-MAINTAINER "EEA: IDM2 C-TEAM" <eea-edw-c-team-alerts@googlegroups.com>
+# ---- build stage: compilers and headers only live here ----
+FROM python:3.13-slim AS builder
 
 ARG REQFILE
 
-ENV WORK_DIR=/var/local/european.cache.registry
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential \
+ && rm -rf /var/lib/apt/lists/*
 
-RUN runDeps="build-essential vim netcat-traditional curl" \
- && apt-get update \
- && apt-get install -y --no-install-recommends $runDeps \
- && rm -vrf /var/lib/apt/lists/*
+RUN python -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
 
-COPY requirements*.txt $WORK_DIR/
+COPY requirements*.txt /tmp/req/
+RUN pip install --no-cache-dir -r /tmp/req/$REQFILE \
+ && python -m compileall -q /opt/venv
+
+# ---- runtime stage ----
+FROM python:3.13-slim
+LABEL maintainer="EEA: IDM2 C-TEAM <eea-edw-c-team-alerts@googlegroups.com>"
+
+ARG APP_UID=1000
+ARG APP_GID=1000
+
+ENV WORK_DIR=/var/local/european.cache.registry \
+    PATH=/opt/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=5000 \
+    STATE_DIR=/tmp
+
+# netcat is used by the entrypoint to wait for Postgres
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends netcat-traditional \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --system --gid $APP_GID app \
+ && useradd --system --uid $APP_UID --gid app --home-dir /tmp --shell /usr/sbin/nologin app
+
+COPY --from=builder /opt/venv /opt/venv
+COPY docker-entrypoint.sh /bin/docker-entrypoint.sh
+
 WORKDIR $WORK_DIR
-RUN pip install -r $REQFILE
-
+# Code stays root-owned: the app user can read but not modify it.
+# Runtime writes go to /tmp (STATE_DIR, tempfiles) and /dev/shm (gunicorn).
 COPY . $WORK_DIR/
-RUN mv docker-entrypoint.sh /bin/
+RUN chmod 0755 /bin/docker-entrypoint.sh \
+ && rm -f $WORK_DIR/docker-entrypoint.sh \
+ && python -m compileall -q $WORK_DIR
+
+USER app
+
+EXPOSE 5000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
+  CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('PORT', '5000'), timeout=4)" || exit 1
 
 ENTRYPOINT ["docker-entrypoint.sh"]

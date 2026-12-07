@@ -60,12 +60,25 @@ def create_app(config={}):
             send_default_pii=True,
         )
 
+    @app.route("/healthz")
+    def healthz():
+        """Unauthenticated liveness probe; does not touch the database."""
+        return {"status": "ok"}
+
     return app
 
 
 def create_logger(app):
-    log_file = app.config.get("LOG_FILE", "log_file.log")
-    file_handler = logging.FileHandler(log_file)
+    """Log WARNING+ to LOG_FILE when set; otherwise rely on the root stderr
+    handler from init_config, so containers can run with a read-only FS."""
+    log_file = app.config.get("LOG_FILE")
+    if not log_file:
+        return
+    try:
+        file_handler = logging.FileHandler(log_file)
+    except OSError as e:
+        app.logger.warning("Cannot open LOG_FILE %r (%s); logging to stderr", log_file, e)
+        return
     file_handler.setLevel(logging.WARNING)
     app.logger.addHandler(file_handler)
     file_handler.setFormatter(

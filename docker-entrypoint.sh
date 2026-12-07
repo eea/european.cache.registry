@@ -12,8 +12,13 @@ while ! nc -z $POSTGRES_ADDR 5432; do
   sleep 1s
 done
 
-if [ ! -e .skip-db-init ]; then
-  touch .skip-db-init
+# The "migrations already ran" marker lives in a writable dir (default /tmp,
+# mount a tmpfs/emptyDir there when the root filesystem is read-only).
+# A .skip-db-init in the work dir (e.g. dev bind mount) still skips migrations.
+DB_INIT_MARKER="${STATE_DIR:-/tmp}/.skip-db-init"
+
+if [ ! -e .skip-db-init ] && [ ! -e "$DB_INIT_MARKER" ]; then
+  touch "$DB_INIT_MARKER"
   echo "Running DB CMD: python -m flask db upgrade head"
   python -m flask db upgrade head
 fi
@@ -28,6 +33,7 @@ if [ -z "$1" ]; then
                 --name european.cache.registry \
                 --timeout 300 \
                 --bind 0.0.0.0:$PORT \
+                --worker-tmp-dir /dev/shm \
                 --access-logfile - \
                 --error-logfile -
 fi

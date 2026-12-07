@@ -18,15 +18,31 @@ from instance.settings import FGAS
 
 
 def get_logger(module_name):
-    """Generate a logger."""
+    """Generate a logger.
+
+    Writes to UPDATES_LOG_FILE when set; otherwise propagates to the root
+    logger (stderr), so containers can run with a read-only FS.
+    """
     logger = logging.getLogger(module_name)
-    log_file_updated = "ecr_updates_logging.log"
     logger.setLevel(logging.INFO)
-    logger.propagate = False
-    file_handler_updates = RotatingFileHandler(
-        log_file_updated, maxBytes=20971520, backupCount=1
-    )  # 20mb
-    logger.handlers = [file_handler_updates]
+    log_file_updated = os.environ.get("UPDATES_LOG_FILE", "")
+    if log_file_updated:
+        try:
+            file_handler_updates = RotatingFileHandler(
+                log_file_updated, maxBytes=20971520, backupCount=1
+            )  # 20mb
+        except OSError:
+            logger.handlers = []
+            logger.propagate = True
+            logger.warning(
+                "Cannot open UPDATES_LOG_FILE %r; logging to stderr", log_file_updated
+            )
+            return logger
+        logger.propagate = False
+        logger.handlers = [file_handler_updates]
+    else:
+        logger.handlers = []
+        logger.propagate = True
 
     return logger
 
