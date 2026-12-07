@@ -1,7 +1,6 @@
 from datetime import datetime
 
 from flask import Response
-from flask.views import MethodView
 
 from sqlalchemy import desc
 
@@ -42,7 +41,7 @@ class MatchingLogsView(ListView):
         return [self.serialize(u) for u in self.get_queryset(**kwargs)]
 
 
-class CheckSyncLogsView(MethodView):
+class CheckSyncLogsView(ApiView):
     def get(self, **kwargs):
         DOMAIN_TRANSLATION = {
             "ods": "ODS",

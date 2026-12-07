@@ -5,6 +5,7 @@ import flask
 from flask_migrate import Migrate
 
 from cache_registry.api import api, api_manager
+from cache_registry.api.views import ApiView
 from cache_registry.manager import utils_manager
 from cache_registry.match import match_manager
 from cache_registry.misc import misc
@@ -19,6 +20,13 @@ DEFAULT_CONFIG = {
     "HTTPS_VERIFY": True,
     "SEND_MATCHING_MAILS": False,
 }
+
+
+class HealthView(ApiView):
+    """Liveness probe (token protected like every other route); no DB access."""
+
+    def get(self):
+        return {"status": "ok"}
 
 
 def init_config(app):
@@ -57,13 +65,10 @@ def create_app(config={}):
 
         sentry_sdk.init(
             dsn=app.config.get("SENTRY_DSN"),
-            send_default_pii=True,
+            send_default_pii=False,
         )
 
-    @app.route("/healthz")
-    def healthz():
-        """Unauthenticated liveness probe; does not touch the database."""
-        return {"status": "ok"}
+    app.add_url_rule("/healthz", view_func=HealthView.as_view("healthz"))
 
     return app
 

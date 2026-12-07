@@ -23,10 +23,6 @@ if [ ! -e .skip-db-init ] && [ ! -e "$DB_INIT_MARKER" ]; then
   python -m flask db upgrade head
 fi
 
-if [ "$DEBUG" = 'True' ]; then
-    python -m flask run -h 0.0.0.0 -p $PORT
-fi
-
 if [ -z "$1" ]; then
   echo "Serving on port '$PORT'"
   exec gunicorn manage:app \

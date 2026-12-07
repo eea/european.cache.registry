@@ -53,6 +53,6 @@ USER app
 EXPOSE 5000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
-  CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('PORT', '5000'), timeout=4)" || exit 1
+  CMD python -c "import os,urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:%s/healthz' % os.environ.get('PORT', '5000'), headers={'Authorization': os.environ.get('API_TOKEN', '')}), timeout=4)" || exit 1
 
 ENTRYPOINT ["docker-entrypoint.sh"]

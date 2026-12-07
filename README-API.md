@@ -106,10 +106,6 @@ verified or not
 
 * [`/settings`](#settings) - overview of the middleware settings
 
-**Debug:**
-
-* [`/sync/fgases_debug_noneu`](#syncfgases_debug_noneu---get) - returns a list with all NON EU companies without a legal representative from FGas
-
 Auditor calls
 ==============
  
@@ -1669,23 +1665,6 @@ Display the value of the configured middleware settings
     }
 
 
-Debug calls
-==================
-
-All endpoints in this category return a json response with the following format:
-
-    {
-        'success': True/False,
-        'message': 'Success/Error message'
-    }
-
-/sync/fgases_debug_noneu - GET
-------------------------------
-
-Optional parameters:
-
-* days (integer, default = 7)
-* updated_since (string, datetime format DD/MM/YYYY)
 
 
 Settings calls
@@ -1703,20 +1682,3 @@ Display the value of the configured middleware settings
     }
 
 
-Debug calls
-==================
-
-All endpoints in this category return a json response with the following format:
-
-    {
-        'success': True/False,
-        'message': 'Success/Error message'
-    }
-
-/sync/fgases_debug_noneu - GET
-------------------------------
-
-Optional parameters:
-
-* days (integer, default = 7)
-* updated_since (string, datetime format DD/MM/YYYY)

@@ -19,6 +19,44 @@ from cache_registry.sync import sync_manager
 
 # Upper bound for the uncompressed stocks JSON, to refuse zip bombs.
 MAX_STOCKS_FILE_SIZE = 200 * 1024 * 1024
+MAX_REDIRECTS = 5
+
+
+def _allowed_download_hosts(api_url):
+    """The stocks API host, plus any hosts listed in STOCKS_DOWNLOAD_HOSTS."""
+    hosts = {urllib.parse.urlparse(api_url).hostname}
+    extra = current_app.config.get("STOCKS_DOWNLOAD_HOSTS", "")
+    hosts.update(h.strip().lower() for h in extra.split(",") if h.strip())
+    hosts.discard(None)
+    return hosts
+
+
+def _check_download_url(download_url, allowed_hosts):
+    parsed = urllib.parse.urlparse(download_url)
+    if parsed.scheme not in ("http", "https") or parsed.hostname not in allowed_hosts:
+        raise ValueError(f"Refusing to download stocks from {download_url!r}.")
+
+
+def download_stocks_file(api_url, href, ssl_verify):
+    """Download the file linked from the stocks API response.
+
+    The link comes from the upstream response, so the URL and every redirect
+    are restricted to the expected hosts (no requests to internal services).
+    """
+    allowed_hosts = _allowed_download_hosts(api_url)
+    download_url = urllib.parse.urljoin(api_url, href)
+    for _ in range(MAX_REDIRECTS + 1):
+        _check_download_url(download_url, allowed_hosts)
+        response = requests.get(
+            download_url, verify=ssl_verify, timeout=300, allow_redirects=False
+        )
+        if not response.is_redirect:
+            response.raise_for_status()
+            return response.content
+        download_url = urllib.parse.urljoin(
+            download_url, response.headers["Location"]
+        )
+    raise ValueError("Too many redirects while downloading the stocks file.")
 
 
 @sync_manager.command("stocks")
@@ -74,17 +112,13 @@ def call_stocks(year=None):
     url = "?".join([current_app.config.get("STOCKS_API_URL", ""), params])
     headers = {"Authorization": current_app.config.get("STOCKS_API_TOKEN", "")}
     ssl_verify = current_app.config["HTTPS_VERIFY"]
-    response = requests.get(url, headers=headers, verify=ssl_verify)
+    response = requests.get(url, headers=headers, verify=ssl_verify, timeout=300)
     a_href = Selector(response=response).xpath("//a/@href").get()
     if not a_href:
         raise ValueError("No download link found in the stocks API response.")
-    download_url = urllib.parse.urljoin(url, a_href)
-    if urllib.parse.urlparse(download_url).scheme not in ("http", "https"):
-        raise ValueError(f"Refusing to download stocks from {download_url!r}.")
-    download = requests.get(download_url, verify=ssl_verify, timeout=300)
-    download.raise_for_status()
+    content = download_stocks_file(url, a_href, ssl_verify)
 
-    myzip = ZipFile(BytesIO(download.content))
+    myzip = ZipFile(BytesIO(content))
     zip_info = myzip.infolist()[0]
     if zip_info.file_size > MAX_STOCKS_FILE_SIZE:
         raise ValueError(f"Stocks file too large: {zip_info.file_size} bytes.")

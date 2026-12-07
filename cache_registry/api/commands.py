@@ -3,7 +3,7 @@ from io import StringIO
 import sys
 import threading
 
-from flask import request
+from flask import current_app, request
 
 
 from cache_registry.api.views import ApiView
@@ -12,7 +12,6 @@ from cache_registry.sync.commands import (
     call_auditors,
     call_bdr,
     call_fgases,
-    call_fgases_debug_noneu,
     call_licences,
     call_ods,
     call_stocks,
@@ -73,9 +72,13 @@ class MgmtCommand(ApiView):
             try:
                 success = self.command_func(**kwargs)
                 message = ""
-            except Exception as ex:
+            except Exception:
+                # Details go to the logs/Sentry, not to the API response.
+                current_app.logger.exception(
+                    "Command %s failed", self.__class__.__name__
+                )
                 success = False
-                message = repr(ex)
+                message = "Command failed; see the server logs for details."
 
         output.seek(0)
         message = output.read() + message
@@ -88,10 +91,6 @@ class SyncAuditorsView(MgmtCommand):
 
 class SyncFgasesView(MgmtCommand):
     command_func = staticmethod(call_fgases)
-
-
-class SyncFgasesDebugNoneuView(MgmtCommand):
-    command_func = staticmethod(call_fgases_debug_noneu)
 
 
 class SyncODSView(MgmtCommand):

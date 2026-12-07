@@ -44,6 +44,9 @@ BDR_HELP_DESK_MAIL = os.environ.get("BDR_HELP_DESK_MAIL", "")
 STOCKS_API_TOKEN = os.environ.get("STOCKS_API_TOKEN", "")
 STOCKS_API_URL = os.environ.get("STOCKS_API_URL", "")
 STOCKS_INCLUDE_TESTDATA = os.environ.get("STOCKS_INCLUDE_TESTDATA", "No")
+# Extra hosts (comma separated) the stocks download link may point to, besides
+# the STOCKS_API_URL host.
+STOCKS_DOWNLOAD_HOSTS = os.environ.get("STOCKS_DOWNLOAD_HOSTS", "")
 
 # Empty = log to stderr (recommended in containers)
 LOG_FILE = os.environ.get("LOG_FILE", "")
