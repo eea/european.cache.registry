@@ -13,6 +13,7 @@ from sqlalchemy import desc
 from cache_registry.models import *
 from cache_registry.sync import parsers
 from cache_registry.sync.auth import get_auth, Unauthorized, InvalidResponse
+from cache_registry.sync.http import request_timeout
 
 from instance.settings import FGAS
 
@@ -52,7 +53,13 @@ def get_response(url, params):
     headers = dict(zip(("user", "password"), auth))
     ssl_verify = current_app.config["HTTPS_VERIFY"]
 
-    response = requests.get(url, params=params, headers=headers, verify=ssl_verify)
+    response = requests.get(
+        url,
+        params=params,
+        headers=headers,
+        verify=ssl_verify,
+        timeout=request_timeout(),
+    )
 
     if response.status_code == 404:
         return []
@@ -80,7 +87,13 @@ def get_response(url, params):
 
     for page_number in range(2, no_of_pages + 1):
         params["pageNumber"] = page_number
-        response = requests.get(url, params=params, headers=headers, verify=ssl_verify)
+        response = requests.get(
+            url,
+            params=params,
+            headers=headers,
+            verify=ssl_verify,
+            timeout=request_timeout(),
+        )
         if response.status_code != 200:
             raise InvalidResponse()
         response_json += response.json()
@@ -100,7 +113,13 @@ def get_response_offset(url, params):
     headers = dict(zip(("user", "password"), auth))
     ssl_verify = current_app.config["HTTPS_VERIFY"]
 
-    response = requests.get(url, params=params, headers=headers, verify=ssl_verify)
+    response = requests.get(
+        url,
+        params=params,
+        headers=headers,
+        verify=ssl_verify,
+        timeout=request_timeout(),
+    )
 
     if response.status_code == 401:
         raise Unauthorized()
@@ -122,7 +141,13 @@ def get_response_offset(url, params):
 
     while keep_fetching:
         params["offset"] = params.get("offset", 0) + int(params.get("pageSize", 100))
-        response = requests.get(url, params=params, headers=headers, verify=ssl_verify)
+        response = requests.get(
+            url,
+            params=params,
+            headers=headers,
+            verify=ssl_verify,
+            timeout=request_timeout(),
+        )
         if response.status_code != 200:
             raise InvalidResponse()
         response_data = response.json()

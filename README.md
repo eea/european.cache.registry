@@ -1,9 +1,7 @@
 # European Cache Registry
 
-[![Travis](https://travis-ci.org/eea/european.cache.registry.svg?branch=master)](
-https://travis-ci.org/eea/european.cache.registry)
-[![Coverage](https://coveralls.io/repos/github/eea/european.cache.registry/badge.svg?branch=master)](
-https://coveralls.io/github/eea/european.cache.registry)
+[![CI](https://github.com/eea/european.cache.registry/actions/workflows/ci.yml/badge.svg?branch=master)](
+https://github.com/eea/european.cache.registry/actions/workflows/ci.yml)
 [![Docker build](https://img.shields.io/docker/automated/eeacms/european.cache.registry)](https://hub.docker.com/r/eeacms/european.cache.registry)
 [![Docker latest version](https://img.shields.io/docker/v/eeacms/european.cache.registry)]()
 

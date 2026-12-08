@@ -28,7 +28,14 @@ API_URL_FGAS = BASE_URL_FGAS + "/rest/api"
 API_URL_ODS = BASE_URL_ODS + "/rest/api"
 API_USER = os.environ.get("API_USER", "")
 API_PASSWORD = os.environ.get("API_PASSWORD", "")
+# One token, or several comma-separated ones while rotating.
 API_TOKEN = os.environ.get("API_TOKEN", "")
+
+# Read timeout (seconds) for requests to upstream services.
+HTTP_TIMEOUT = int(os.environ.get("HTTP_TIMEOUT", "300"))
+
+# Largest accepted request body (patch/stock imports); larger ones get 413.
+MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_SIZE_MB", "100")) * 1024 * 1024
 
 BDR_HOST = os.environ.get("BDR_HOST", "")
 BDR_API_URL = os.environ.get("BDR_API_URL", BDR_HOST + "/registry/api")

@@ -29,6 +29,14 @@ class HealthView(ApiView):
         return {"status": "ok"}
 
 
+def add_security_headers(response):
+    # Responses carry registry and contact data: never store them in
+    # browser or proxy caches, and don't let browsers guess content types.
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 def init_config(app):
     try:
         default_format = "%(asctime)s - %(name)s - %(levelname)s: %(message)s"
@@ -69,6 +77,7 @@ def create_app(config={}):
         )
 
     app.add_url_rule("/healthz", view_func=HealthView.as_view("healthz"))
+    app.after_request(add_security_headers)
 
     return app
 
@@ -82,18 +91,16 @@ def create_logger(app):
     try:
         file_handler = logging.FileHandler(log_file)
     except OSError as e:
-        app.logger.warning("Cannot open LOG_FILE %r (%s); logging to stderr", log_file, e)
+        app.logger.warning(
+            "Cannot open LOG_FILE %r (%s); logging to stderr", log_file, e
+        )
         return
     file_handler.setLevel(logging.WARNING)
     app.logger.addHandler(file_handler)
-    file_handler.setFormatter(
-        logging.Formatter(
-            """
+    file_handler.setFormatter(logging.Formatter("""
     Message [%(asctime)s]:
     %(message)s
-    """
-        )
-    )
+    """))
 
 
 def create_cli_commands(app):

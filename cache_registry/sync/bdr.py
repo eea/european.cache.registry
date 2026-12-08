@@ -8,6 +8,7 @@ from datetime import datetime
 from flask import current_app
 
 from .auth import get_auth
+from .http import request_timeout
 
 
 def get_absolute_url(base_url, url):
@@ -28,7 +29,7 @@ def do_bdr_request(url, params=None, method="get"):
     response = None
     try:
         response = getattr(requests, method)(
-            url, params=params, auth=auth, verify=ssl_verify
+            url, params=params, auth=auth, verify=ssl_verify, timeout=request_timeout()
         )
     except requests.ConnectionError:
         error_message = f"BDR was unreachable - {datetime.now()}"

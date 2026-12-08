@@ -1,5 +1,4 @@
 .git*
-.travis*
 Dockerfile
 docker-compose*.yml
 rancher-compose.yml

@@ -16,6 +16,7 @@ from cache_registry.models import (
     Undertaking,
 )
 from cache_registry.sync import sync_manager
+from cache_registry.sync.http import request_timeout
 
 # Upper bound for the uncompressed stocks JSON, to refuse zip bombs.
 MAX_STOCKS_FILE_SIZE = 200 * 1024 * 1024
@@ -48,14 +49,15 @@ def download_stocks_file(api_url, href, ssl_verify):
     for _ in range(MAX_REDIRECTS + 1):
         _check_download_url(download_url, allowed_hosts)
         response = requests.get(
-            download_url, verify=ssl_verify, timeout=300, allow_redirects=False
+            download_url,
+            verify=ssl_verify,
+            timeout=request_timeout(),
+            allow_redirects=False,
         )
         if not response.is_redirect:
             response.raise_for_status()
             return response.content
-        download_url = urllib.parse.urljoin(
-            download_url, response.headers["Location"]
-        )
+        download_url = urllib.parse.urljoin(download_url, response.headers["Location"])
     raise ValueError("Too many redirects while downloading the stocks file.")
 
 
@@ -112,7 +114,9 @@ def call_stocks(year=None):
     url = "?".join([current_app.config.get("STOCKS_API_URL", ""), params])
     headers = {"Authorization": current_app.config.get("STOCKS_API_TOKEN", "")}
     ssl_verify = current_app.config["HTTPS_VERIFY"]
-    response = requests.get(url, headers=headers, verify=ssl_verify, timeout=300)
+    response = requests.get(
+        url, headers=headers, verify=ssl_verify, timeout=request_timeout()
+    )
     a_href = Selector(response=response).xpath("//a/@href").get()
     if not a_href:
         raise ValueError("No download link found in the stocks API response.")
