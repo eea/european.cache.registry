@@ -1,13 +1,11 @@
 import logging
-import sys
 import sentry_sdk
 
 import flask
 from flask_migrate import Migrate
 
 from cache_registry.api import api, api_manager
-from cache_registry.admin import admin
-from cache_registry.debug_sql import sql_debug
+from cache_registry.api.views import ApiView
 from cache_registry.manager import utils_manager
 from cache_registry.match import match_manager
 from cache_registry.misc import misc
@@ -19,9 +17,37 @@ DEFAULT_CONFIG = {
     "API_URL_FGAS": "http://example.com/rest/api",
     "API_URL_ODS": "http://example.com/rest/api",
     "BDR_API_URL": "http://example.com/api",
-    "HTTPS_VERIFY": None,
+    "HTTPS_VERIFY": True,
     "SEND_MATCHING_MAILS": False,
 }
+
+
+class HealthView(ApiView):
+    """Liveness probe (token protected like every other route); no DB access."""
+
+    def get(self):
+        return {"status": "ok"}
+
+
+# Keep personal data out of Sentry (registry contacts, usernames, ECAS ids
+# travel in query params, form bodies and SQL parameters). Headers and stack
+# variables keep Sentry's denylist, which filters tokens/passwords/sessions.
+SENTRY_DATA_COLLECTION = {
+    "user_info": False,
+    "cookies": {"mode": "off"},
+    "http_bodies": [],
+    "url_query_params": {"mode": "off"},
+    "database_query_data": False,
+    "stack_frame_variables": {"mode": "denylist"},
+}
+
+
+def add_security_headers(response):
+    # Responses carry registry and contact data: never store them in
+    # browser or proxy caches, and don't let browsers guess content types.
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 def init_config(app):
@@ -54,33 +80,40 @@ def create_app(config={}):
     migrate.init_app(app, db)
     app.register_blueprint(api)
     app.register_blueprint(misc)
-    admin.init_app(app)
     create_logger(app)
     if app.config.get("SENTRY_DSN"):
         import sentry_sdk
+
         sentry_sdk.init(
             dsn=app.config.get("SENTRY_DSN"),
-            send_default_pii=True,
+            data_collection=SENTRY_DATA_COLLECTION,
         )
 
-    if app.config.get("DEBUG") and "testsuite" not in sys.argv:
-        app.after_request(sql_debug)
+    app.add_url_rule("/healthz", view_func=HealthView.as_view("healthz"))
+    app.after_request(add_security_headers)
+
     return app
 
 
 def create_logger(app):
-    log_file = app.config.get("LOG_FILE", "log_file.log")
-    file_handler = logging.FileHandler(log_file)
+    """Log WARNING+ to LOG_FILE when set; otherwise rely on the root stderr
+    handler from init_config, so containers can run with a read-only FS."""
+    log_file = app.config.get("LOG_FILE")
+    if not log_file:
+        return
+    try:
+        file_handler = logging.FileHandler(log_file)
+    except OSError as e:
+        app.logger.warning(
+            "Cannot open LOG_FILE %r (%s); logging to stderr", log_file, e
+        )
+        return
     file_handler.setLevel(logging.WARNING)
     app.logger.addHandler(file_handler)
-    file_handler.setFormatter(
-        logging.Formatter(
-            """
+    file_handler.setFormatter(logging.Formatter("""
     Message [%(asctime)s]:
     %(message)s
-    """
-        )
-    )
+    """))
 
 
 def create_cli_commands(app):

@@ -2,6 +2,7 @@ version: '2'
 
 services:
   app:
+    build: .
     image: eeacms/european.cache.registry
     container_name: ecr.app
     depends_on:

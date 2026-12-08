@@ -4,16 +4,28 @@ from openpyxl import Workbook
 from tempfile import NamedTemporaryFile
 
 from flask import Response
-from flask.views import MethodView
 
 from cache_registry.api.undertaking import UndertakingListView
+from cache_registry.api.views import ApiView
 from cache_registry.match import get_all_non_candidates
 from cache_registry.models import User
 
 MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-class UndertakingListExport(MethodView):
+def append_text_row(ws, values):
+    """Append a row, keeping values that look like formulas as plain text.
+
+    openpyxl stores strings starting with "=" as formulas; registry data comes
+    from external systems, so it must never become an active formula.
+    """
+    ws.append(values)
+    for cell in ws[ws.max_row]:
+        if cell.data_type == "f":
+            cell.data_type = "s"
+
+
+class UndertakingListExport(ApiView):
 
     COLUMNS = {
         "company_id": "company_id",
@@ -97,7 +109,7 @@ class UndertakingListExport(MethodView):
                 [repr["name"] for repr in qs["represent_history"]]
             )
             values = [self.parse_column(qs, key) for key, _ in self.COLUMNS.items()]
-            ws.append(values)
+            append_text_row(ws, values)
         with NamedTemporaryFile() as tmp:
             wb.save(tmp.name)
             response = Response(BytesIO(tmp.read()), mimetype=MIME_TYPE)
@@ -107,7 +119,7 @@ class UndertakingListExport(MethodView):
             return response
 
 
-class UserListExport(MethodView):
+class UserListExport(ApiView):
     COLUMNS = [
         "username",
         "companyname",
@@ -139,7 +151,7 @@ class UserListExport(MethodView):
                             cp.last_name,
                             cp.email,
                         ]
-                        ws.append(values)
+                        append_text_row(ws, values)
 
         with NamedTemporaryFile() as tmp:
             wb.save(tmp.name)
@@ -150,7 +162,7 @@ class UserListExport(MethodView):
             return response
 
 
-class UserListExportJSON(MethodView):
+class UserListExportJSON(ApiView):
     def get(self, **kwargs):
         users = User.query.all()
 

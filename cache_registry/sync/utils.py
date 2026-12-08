@@ -13,20 +13,37 @@ from sqlalchemy import desc
 from cache_registry.models import *
 from cache_registry.sync import parsers
 from cache_registry.sync.auth import get_auth, Unauthorized, InvalidResponse
+from cache_registry.sync.http import request_timeout
 
 from instance.settings import FGAS
 
 
 def get_logger(module_name):
-    """Generate a logger."""
+    """Generate a logger.
+
+    Writes to UPDATES_LOG_FILE when set; otherwise propagates to the root
+    logger (stderr), so containers can run with a read-only FS.
+    """
     logger = logging.getLogger(module_name)
-    log_file_updated = "ecr_updates_logging.log"
     logger.setLevel(logging.INFO)
-    logger.propagate = False
-    file_handler_updates = RotatingFileHandler(
-        log_file_updated, maxBytes=20971520, backupCount=1
-    )  # 20mb
-    logger.handlers = [file_handler_updates]
+    log_file_updated = os.environ.get("UPDATES_LOG_FILE", "")
+    if log_file_updated:
+        try:
+            file_handler_updates = RotatingFileHandler(
+                log_file_updated, maxBytes=20971520, backupCount=1
+            )  # 20mb
+        except OSError:
+            logger.handlers = []
+            logger.propagate = True
+            logger.warning(
+                "Cannot open UPDATES_LOG_FILE %r; logging to stderr", log_file_updated
+            )
+            return logger
+        logger.propagate = False
+        logger.handlers = [file_handler_updates]
+    else:
+        logger.handlers = []
+        logger.propagate = True
 
     return logger
 
@@ -36,7 +53,13 @@ def get_response(url, params):
     headers = dict(zip(("user", "password"), auth))
     ssl_verify = current_app.config["HTTPS_VERIFY"]
 
-    response = requests.get(url, params=params, headers=headers, verify=ssl_verify)
+    response = requests.get(
+        url,
+        params=params,
+        headers=headers,
+        verify=ssl_verify,
+        timeout=request_timeout(),
+    )
 
     if response.status_code == 404:
         return []
@@ -64,7 +87,13 @@ def get_response(url, params):
 
     for page_number in range(2, no_of_pages + 1):
         params["pageNumber"] = page_number
-        response = requests.get(url, params=params, headers=headers, verify=ssl_verify)
+        response = requests.get(
+            url,
+            params=params,
+            headers=headers,
+            verify=ssl_verify,
+            timeout=request_timeout(),
+        )
         if response.status_code != 200:
             raise InvalidResponse()
         response_json += response.json()
@@ -84,7 +113,13 @@ def get_response_offset(url, params):
     headers = dict(zip(("user", "password"), auth))
     ssl_verify = current_app.config["HTTPS_VERIFY"]
 
-    response = requests.get(url, params=params, headers=headers, verify=ssl_verify)
+    response = requests.get(
+        url,
+        params=params,
+        headers=headers,
+        verify=ssl_verify,
+        timeout=request_timeout(),
+    )
 
     if response.status_code == 401:
         raise Unauthorized()
@@ -106,7 +141,13 @@ def get_response_offset(url, params):
 
     while keep_fetching:
         params["offset"] = params.get("offset", 0) + int(params.get("pageSize", 100))
-        response = requests.get(url, params=params, headers=headers, verify=ssl_verify)
+        response = requests.get(
+            url,
+            params=params,
+            headers=headers,
+            verify=ssl_verify,
+            timeout=request_timeout(),
+        )
         if response.status_code != 200:
             raise InvalidResponse()
         response_data = response.json()
@@ -181,6 +222,16 @@ def update_ms_accreditation_issuing_countries(obj, ms_accreditation):
             obj.ms_accreditation_issuing_countries.remove(country)
 
 
+def _get_model(name):
+    """Resolve a fixture's model name to a model class (no eval)."""
+    import cache_registry.models as models
+
+    model = getattr(models, name, None)
+    if not (isinstance(model, type) and issubclass(model, db.Model)):
+        raise ValueError(f"Unknown model in fixture: {name!r}")
+    return model
+
+
 def loaddata(fixture, session=None):
     if not os.path.isfile(fixture):
         print("Please provide a fixture file name")
@@ -197,10 +248,12 @@ def loaddata(fixture, session=None):
     session.commit()
     for object in objects:
         database_object = (
-            eval(object["model"]).query.filter_by(id=object["fields"]["id"]).first()
+            _get_model(object["model"])
+            .query.filter_by(id=object["fields"]["id"])
+            .first()
         )
         if not database_object:
-            session.add(eval(object["model"])(**object["fields"]))
+            session.add(_get_model(object["model"])(**object["fields"]))
             session.commit()
         else:
             for key, value in object["fields"].items():
@@ -213,7 +266,7 @@ def _loaddata_in_migration(objects, session):
     connection = session.connection()
     tables = {}
     for object in objects:
-        tablename = eval(object["model"]).__tablename__
+        tablename = _get_model(object["model"]).__tablename__
         if tablename not in tables:
             tables[tablename] = sa.Table(
                 tablename, sa.MetaData(), autoload_with=connection
@@ -240,7 +293,9 @@ def get_fixture_objects(file):
         return json.loads(f.read())
 
 
-def get_last_update(days, updated_since, domain=FGAS, model_name=Undertaking, fetch_last_day_only=False):
+def get_last_update(
+    days, updated_since, domain=FGAS, model_name=Undertaking, fetch_last_day_only=False
+):
     if fetch_last_day_only:
         return datetime.now()
     if updated_since:

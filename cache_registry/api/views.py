@@ -1,3 +1,4 @@
+import hmac
 import json
 
 from flask import current_app
@@ -40,11 +41,19 @@ class ApiView(MethodView):
 
     @classmethod
     def authenticate(cls):
-        token = current_app.config.get("API_TOKEN", "")
-        authorization = request.headers.get("Authorization", "")
-        if authorization == token:
-            return True
-        return False
+        # API_TOKEN may hold several comma-separated tokens, so a token can be
+        # rotated without downtime: add the new one, move callers, drop the old.
+        tokens = [t.strip() for t in current_app.config.get("API_TOKEN", "").split(",")]
+        tokens = [t for t in tokens if t]
+        if not tokens:
+            # Fail closed: with no token configured, an empty Authorization
+            # header would otherwise match and open the whole API.
+            current_app.logger.error("API_TOKEN is not set; rejecting API request.")
+            return False
+        authorization = request.headers.get("Authorization", "").encode()
+        # Compare against every token (no early exit) to keep timing constant.
+        matches = [hmac.compare_digest(authorization, t.encode()) for t in tokens]
+        return any(matches)
 
     @classmethod
     def serialize(cls, obj, **kwargs):

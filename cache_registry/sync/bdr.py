@@ -8,6 +8,7 @@ from datetime import datetime
 from flask import current_app
 
 from .auth import get_auth
+from .http import request_timeout
 
 
 def get_absolute_url(base_url, url):
@@ -28,13 +29,13 @@ def do_bdr_request(url, params=None, method="get"):
     response = None
     try:
         response = getattr(requests, method)(
-            url, params=params, auth=auth, verify=ssl_verify
+            url, params=params, auth=auth, verify=ssl_verify, timeout=request_timeout()
         )
     except requests.ConnectionError:
         error_message = f"BDR was unreachable - {datetime.now()}"
         current_app.logger.warning(error_message)
         print(error_message)
-        if sentry_sdk.Hub.current.client is not None:
+        if sentry_sdk.get_client().is_active():
             sentry_sdk.capture_message(error_message)
 
     return response
@@ -168,6 +169,6 @@ def update_bdr_col_name(undertaking):
     if error_message:
         current_app.logger.warning(error_message)
         print(error_message)
-        if sentry_sdk.Hub.current.client is not None:
+        if sentry_sdk.get_client().is_active():
             sentry_sdk.capture_message(error_message)
     return not error_message

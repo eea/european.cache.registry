@@ -3,7 +3,8 @@ import json
 from flask import Blueprint
 from flask import current_app
 from flask import Response
-from flask.views import MethodView
+
+from cache_registry.api.views import ApiView
 
 from .error import CrashMe
 from .export import (
@@ -141,7 +142,7 @@ register_url(
 )
 
 
-class SettingsOverview(MethodView):
+class SettingsOverview(ApiView):
     def get(self, **kwargs):
         resp = {
             "BASE_URL": current_app.config.get("BASE_URL", "undefined"),

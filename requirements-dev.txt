@@ -1,9 +1,9 @@
 -r requirements.txt
-black==25.1.0
+black==26.12.0
 # coveralls==4.0.1 expecting coveralls support for python 3.13
 factory-boy==3.3.3
-flake8==7.1.2
+flake8==7.5.0
 Flask-WebTest==0.1.6
 ipdb
-pytest-cov==6.0.0
-pytest-click==1.1.0
+pytest-cov==7.1.0
+pytest-click==2.0.0

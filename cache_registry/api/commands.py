@@ -1,8 +1,9 @@
 import contextlib
 from io import StringIO
 import sys
+import threading
 
-from flask import request
+from flask import current_app, request
 
 
 from cache_registry.api.views import ApiView
@@ -11,7 +12,6 @@ from cache_registry.sync.commands import (
     call_auditors,
     call_bdr,
     call_fgases,
-    call_fgases_debug_noneu,
     call_licences,
     call_ods,
     call_stocks,
@@ -19,13 +19,48 @@ from cache_registry.sync.commands import (
 )
 
 
+class _ThreadLocalStdout:
+    """sys.stdout replacement that sends prints to a per-thread buffer.
+
+    The sync commands report progress with print(). Swapping sys.stdout
+    directly is process-wide, so with a threaded server one request's
+    response could include another request's output. With this proxy each
+    thread only captures its own prints; other threads write to the original
+    stream.
+    """
+
+    def __init__(self, default):
+        self._default = default
+        self._local = threading.local()
+
+    def _target(self):
+        return getattr(self._local, "buffer", None) or self._default
+
+    def write(self, data):
+        return self._target().write(data)
+
+    def flush(self):
+        return self._target().flush()
+
+    def __getattr__(self, name):
+        return getattr(self._target(), name)
+
+
+_install_lock = threading.Lock()
+
+
 @contextlib.contextmanager
 def stdout_redirect(where):
-    sys.stdout = where
+    with _install_lock:
+        if not isinstance(sys.stdout, _ThreadLocalStdout):
+            sys.stdout = _ThreadLocalStdout(sys.stdout)
+        proxy = sys.stdout
+    previous = getattr(proxy._local, "buffer", None)
+    proxy._local.buffer = where
     try:
         yield where
     finally:
-        sys.stdout = sys.__stdout__
+        proxy._local.buffer = previous
 
 
 class MgmtCommand(ApiView):
@@ -37,9 +72,13 @@ class MgmtCommand(ApiView):
             try:
                 success = self.command_func(**kwargs)
                 message = ""
-            except Exception as ex:
+            except Exception:
+                # Details go to the logs/Sentry, not to the API response.
+                current_app.logger.exception(
+                    "Command %s failed", self.__class__.__name__
+                )
                 success = False
-                message = repr(ex)
+                message = "Command failed; see the server logs for details."
 
         output.seek(0)
         message = output.read() + message
@@ -52,10 +91,6 @@ class SyncAuditorsView(MgmtCommand):
 
 class SyncFgasesView(MgmtCommand):
     command_func = staticmethod(call_fgases)
-
-
-class SyncFgasesDebugNoneuView(MgmtCommand):
-    command_func = staticmethod(call_fgases_debug_noneu)
 
 
 class SyncODSView(MgmtCommand):

@@ -29,7 +29,6 @@ from .commands import (
     SyncODSView,
     SyncLicencesView,
     SyncBdr,
-    SyncFgasesDebugNoneuView,
     MatchRun,
 )
 from .licence import (
@@ -484,14 +483,6 @@ register_url(
     view_name="stocks",
 )
 
-
-register_url(
-    prefix=command_prefix,
-    name=command_name,
-    url="/fgases_debug_noneu",
-    view=SyncFgasesDebugNoneuView,
-    view_name="fgases-debug-noneu",
-)
 
 # Old companies
 command_prefix = "/oldcompanies"

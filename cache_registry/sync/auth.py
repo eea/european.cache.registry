@@ -12,11 +12,17 @@ class InvalidResponse(Exception):
     pass
 
 
+class MissingCredentials(Exception):
+    pass
+
+
 def get_auth(user, password):
-    return (
-        current_app.config.get(user, "user"),
-        current_app.config.get(password, "pass"),
-    )
+    """Upstream credentials from the config; refuse to call without them."""
+    username = current_app.config.get(user)
+    secret = current_app.config.get(password)
+    if not username or not secret:
+        raise MissingCredentials(f"{user} and {password} must be configured.")
+    return username, secret
 
 
 def patch_users(external_id, users, patch_dict="PATCH_USERS", object_type="company"):

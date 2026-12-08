@@ -10,8 +10,14 @@ FGAS = "FGAS"
 
 SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
 
+# SQLAlchemy 2.1 maps plain "postgresql" to the psycopg 3 driver; the app uses
+# psycopg2 (psycopg 3's typed parameters break integer = string comparisons).
+DB_SCHEMA = os.environ.get("DB_SCHEMA", "sqlite")
+if DB_SCHEMA == "postgresql":
+    DB_SCHEMA = "postgresql+psycopg2"
+
 SQLALCHEMY_DATABASE_URI = "{schema}://{user}:{pwd}@{host}/{dbname}".format(
-    schema=os.environ.get("DB_SCHEMA", "sqlite"),
+    schema=DB_SCHEMA,
     user=os.environ.get("DB_USER", ""),
     pwd=os.environ.get("DB_PASS", ""),
     host=os.environ.get("DB_HOST", ""),
@@ -28,7 +34,14 @@ API_URL_FGAS = BASE_URL_FGAS + "/rest/api"
 API_URL_ODS = BASE_URL_ODS + "/rest/api"
 API_USER = os.environ.get("API_USER", "")
 API_PASSWORD = os.environ.get("API_PASSWORD", "")
+# One token, or several comma-separated ones while rotating.
 API_TOKEN = os.environ.get("API_TOKEN", "")
+
+# Read timeout (seconds) for requests to upstream services.
+HTTP_TIMEOUT = int(os.environ.get("HTTP_TIMEOUT", "300"))
+
+# Largest accepted request body (patch/stock imports); larger ones get 413.
+MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_SIZE_MB", "100")) * 1024 * 1024
 
 BDR_HOST = os.environ.get("BDR_HOST", "")
 BDR_API_URL = os.environ.get("BDR_API_URL", BDR_HOST + "/registry/api")
@@ -44,8 +57,12 @@ BDR_HELP_DESK_MAIL = os.environ.get("BDR_HELP_DESK_MAIL", "")
 STOCKS_API_TOKEN = os.environ.get("STOCKS_API_TOKEN", "")
 STOCKS_API_URL = os.environ.get("STOCKS_API_URL", "")
 STOCKS_INCLUDE_TESTDATA = os.environ.get("STOCKS_INCLUDE_TESTDATA", "No")
+# Extra hosts (comma separated) the stocks download link may point to, besides
+# the STOCKS_API_URL host.
+STOCKS_DOWNLOAD_HOSTS = os.environ.get("STOCKS_DOWNLOAD_HOSTS", "")
 
-LOG_FILE = os.environ.get("LOG_FILE", "log_file.log")
+# Empty = log to stderr (recommended in containers)
+LOG_FILE = os.environ.get("LOG_FILE", "")
 
 # email server
 MAIL_SERVER = os.environ.get("MAIL_SERVER", "")
@@ -56,8 +73,10 @@ MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
 MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
 MAILS_SENDER_NAME = os.environ.get("MAILS_SENDER_NAME", "Help Desk")
 
-# set it to False to disable
-HTTPS_VERIFY = True if os.environ.get("HTTPS_VERIFY", "") in ("True", "true") else False
+# TLS certificate verification for outgoing requests: on unless explicitly
+# disabled with HTTPS_VERIFY=False. For internal CAs, set REQUESTS_CA_BUNDLE
+# (read from the environment by requests) instead of disabling it.
+HTTPS_VERIFY = os.environ.get("HTTPS_VERIFY", "") not in ("False", "false", "0")
 REQUESTS_CA_BUNDLE = os.environ.get("REQUESTS_CA_BUNDLE", "")
 
 # this switch tells if companies with no matching candidates are automatically
