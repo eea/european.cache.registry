@@ -22,6 +22,11 @@ verified by a authenticated user.
 
 * Install [Docker](https://docs.docker.com/engine/installation/)
 * Install [Docker Compose](https://docs.docker.com/compose/install/)
+* To build the image (local development, `docker compose build`): log in to
+  [Docker Hardened Images](https://docs.docker.com/dhi/) with a Docker Hub
+  account that has access to them, the base image comes from `dhi.io`:
+
+        docker login dhi.io
 
 ## Installing the application
 

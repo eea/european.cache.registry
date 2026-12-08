@@ -1,13 +1,12 @@
+# Docker Hardened Images (DHI) - requires: docker login dhi.io
+# See: https://docs.docker.com/dhi/
 ARG REQFILE=requirements-prod.txt
+ARG PYTHON_IMAGE=dhi.io/python:3.13-debian13-dev
 
-# ---- build stage: compilers and headers only live here ----
-FROM python:3.13-slim AS builder
+# ---- build stage ----
+FROM ${PYTHON_IMAGE} AS builder
 
 ARG REQFILE
-
-RUN apt-get update \
- && apt-get install -y --no-install-recommends build-essential \
- && rm -rf /var/lib/apt/lists/*
 
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
@@ -18,7 +17,10 @@ RUN pip install --no-cache-dir -r /tmp/req/$REQFILE \
  && python -m compileall -q /opt/venv
 
 # ---- runtime stage ----
-FROM python:3.13-slim
+# The -dev variant: it has a shell (bash), needed for the entrypoint and for
+# debugging in the container. The app still runs as a non-root user that
+# cannot use apt or change the code.
+FROM ${PYTHON_IMAGE}
 LABEL maintainer="EEA: IDM2 C-TEAM <eea-edw-c-team-alerts@googlegroups.com>"
 
 ARG APP_UID=1000
@@ -26,21 +28,33 @@ ARG APP_GID=1000
 
 ENV WORK_DIR=/var/local/european.cache.registry \
     PATH=/opt/venv/bin:$PATH \
+    HOME=/tmp \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=5000 \
     STATE_DIR=/tmp
 
-# Install the Debian security updates published since the base image was
-# built; netcat is used by the entrypoint to wait for Postgres. pip is not
-# needed at runtime (and its vendored libraries are flagged by scanners).
+# - Remove the C/kernel/Python headers of the -dev variant (nothing is compiled
+#   at runtime, and linux-libc-dev alone carries ~150 kernel CVEs for Trivy);
+#   purging linux-libc-dev removes the whole header chain, Python stays.
+# - Install the security updates published since the base image was built.
+# - DHI also lists its packages in /var/lib/dpkg/status.d (read by scanners
+#   such as Trivy), which apt does not update: after the purge/upgrade above it
+#   still shows the removed headers and the old versions. Every package in it
+#   is also in the real dpkg database (/var/lib/dpkg/status), so it is removed
+#   and scanners report what is actually installed.
+# - The image has no useradd: add the app user and group directly. No login
+#   shell, no password.
+# - The system pip is not needed at runtime (scanners flag its vendored libraries).
 RUN apt-get update \
+ && apt-get purge -y linux-libc-dev \
+ && apt-get autoremove -y --purge \
  && apt-get upgrade -y \
- && apt-get install -y --no-install-recommends netcat-traditional \
  && rm -rf /var/lib/apt/lists/* \
- && python -m pip uninstall -y -q pip \
- && groupadd --system --gid $APP_GID app \
- && useradd --system --uid $APP_UID --gid app --home-dir /tmp --shell /usr/sbin/nologin app
+ && rm -rf /var/lib/dpkg/status.d \
+ && echo "app:x:${APP_GID}:" >> /etc/group \
+ && echo "app:x:${APP_UID}:${APP_GID}:app:/tmp:/bin/false" >> /etc/passwd \
+ && (python -m pip uninstall -y -q --break-system-packages pip || true)
 
 COPY --from=builder /opt/venv /opt/venv
 COPY docker-entrypoint.sh /bin/docker-entrypoint.sh

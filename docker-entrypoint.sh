@@ -7,7 +7,12 @@ if [ -z "$POSTGRES_ADDR" ]; then
   export POSTGRES_ADDR="postgres"
 fi
 
-while ! nc -z $POSTGRES_ADDR 5432; do
+# Python instead of netcat: the hardened base image has no nc
+postgres_ready() {
+  python -c "import socket, sys; socket.create_connection((sys.argv[1], 5432), timeout=2).close()" "$POSTGRES_ADDR" 2> /dev/null
+}
+
+while ! postgres_ready; do
   echo "Waiting for Postgres server at '$POSTGRES_ADDR' to accept connections on port 5432..."
   sleep 1s
 done
