@@ -52,15 +52,25 @@ pipeline {
         expression { !env.TAG_NAME || env.TAG_NAME ==~ env.TAG_PATTERN }
       }
       steps {
-        sh '''
-          # --pull: always start from the current python:3.13-slim, so base image fixes are picked up
-          docker build --pull --no-cache --platform=linux/amd64 \
-            --label "org.opencontainers.image.revision=$GIT_COMMIT" \
-            --label "org.opencontainers.image.source=https://github.com/eea/$GIT_NAME" \
-            --label "org.opencontainers.image.version=${TAG_NAME:-$BRANCH_NAME}" \
-            -t "$APP_IMAGE" .
-          docker build --platform=linux/amd64 --build-arg REQFILE=requirements-dev.txt -t "$TEST_IMAGE" .
-        '''
+        withCredentials([usernamePassword(credentialsId: 'jekinsdockerhub', usernameVariable: 'DOCKERHUB_USERNAME', passwordVariable: 'DOCKERHUB_PASSWORD')]) { //betterleaks:allow
+          script {
+            try {
+              // the Dockerfile pulls its base image from dhi.io (Docker Hardened Images)
+              sh '''
+                printf '%s' "$DOCKERHUB_PASSWORD" | docker login dhi.io -u "$DOCKERHUB_USERNAME" --password-stdin
+                # --pull: always start from the current base image, so its fixes are picked up
+                docker build --pull --no-cache --platform=linux/amd64 \
+                  --label "org.opencontainers.image.revision=$GIT_COMMIT" \
+                  --label "org.opencontainers.image.source=https://github.com/eea/$GIT_NAME" \
+                  --label "org.opencontainers.image.version=${TAG_NAME:-$BRANCH_NAME}" \
+                  -t "$APP_IMAGE" .
+                docker build --platform=linux/amd64 --build-arg REQFILE=requirements-dev.txt -t "$TEST_IMAGE" .
+              '''
+            } finally {
+              sh '''docker logout dhi.io || true'''
+            }
+          }
+        }
       }
     }
 
