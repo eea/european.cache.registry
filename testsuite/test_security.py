@@ -1,5 +1,6 @@
 import importlib
 import io
+import os
 import sys
 import threading
 from unittest import mock
@@ -205,7 +206,10 @@ def test_sentry_does_not_collect_personal_data():
 
 
 def test_entrypoint_never_starts_debug_server():
-    with open("docker-entrypoint.sh") as f:
+    # In the repository it is next to testsuite/, in the image it is in /bin.
+    repo_copy = os.path.join(os.path.dirname(__file__), "..", "docker-entrypoint.sh")
+    path = repo_copy if os.path.exists(repo_copy) else "/bin/docker-entrypoint.sh"
+    with open(path) as f:
         entrypoint = f.read()
     assert "flask run" not in entrypoint
 

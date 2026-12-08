@@ -1,7 +1,5 @@
 # European Cache Registry
 
-[![CI](https://github.com/eea/european.cache.registry/actions/workflows/ci.yml/badge.svg?branch=master)](
-https://github.com/eea/european.cache.registry/actions/workflows/ci.yml)
 [![Docker build](https://img.shields.io/docker/automated/eeacms/european.cache.registry)](https://hub.docker.com/r/eeacms/european.cache.registry)
 [![Docker latest version](https://img.shields.io/docker/v/eeacms/european.cache.registry)]()
 

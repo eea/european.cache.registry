@@ -1,0 +1,6 @@
+# Vulnerabilities accepted for this image, read by the "Scan image" stage of
+# the Jenkinsfile. One ID per line (CVE-..., GHSA-...), each with a comment
+# saying why it is accepted and when it should be looked at again, ex:
+#
+# # not reachable: we never parse untrusted archives with this library (review 2027-06)
+# CVE-2026-00000

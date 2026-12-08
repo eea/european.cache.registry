@@ -19,3 +19,6 @@ docker/init.sql
 *.log
 celerybeat-schedule
 export_json_stocks.json
+Jenkinsfile
+test/
+.trivyignore

@@ -14,6 +14,7 @@ ENV PATH=/opt/venv/bin:$PATH
 
 COPY requirements*.txt /tmp/req/
 RUN pip install --no-cache-dir -r /tmp/req/$REQFILE \
+ && pip uninstall -y -q pip \
  && python -m compileall -q /opt/venv
 
 # ---- runtime stage ----
@@ -30,10 +31,14 @@ ENV WORK_DIR=/var/local/european.cache.registry \
     PORT=5000 \
     STATE_DIR=/tmp
 
-# netcat is used by the entrypoint to wait for Postgres
+# Install the Debian security updates published since the base image was
+# built; netcat is used by the entrypoint to wait for Postgres. pip is not
+# needed at runtime (and its vendored libraries are flagged by scanners).
 RUN apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends netcat-traditional \
  && rm -rf /var/lib/apt/lists/* \
+ && python -m pip uninstall -y -q pip \
  && groupadd --system --gid $APP_GID app \
  && useradd --system --uid $APP_UID --gid app --home-dir /tmp --shell /usr/sbin/nologin app
 
