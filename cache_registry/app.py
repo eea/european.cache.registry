@@ -29,6 +29,19 @@ class HealthView(ApiView):
         return {"status": "ok"}
 
 
+# Keep personal data out of Sentry (registry contacts, usernames, ECAS ids
+# travel in query params, form bodies and SQL parameters). Headers and stack
+# variables keep Sentry's denylist, which filters tokens/passwords/sessions.
+SENTRY_DATA_COLLECTION = {
+    "user_info": False,
+    "cookies": {"mode": "off"},
+    "http_bodies": [],
+    "url_query_params": {"mode": "off"},
+    "database_query_data": False,
+    "stack_frame_variables": {"mode": "denylist"},
+}
+
+
 def add_security_headers(response):
     # Responses carry registry and contact data: never store them in
     # browser or proxy caches, and don't let browsers guess content types.
@@ -73,7 +86,7 @@ def create_app(config={}):
 
         sentry_sdk.init(
             dsn=app.config.get("SENTRY_DSN"),
-            send_default_pii=False,
+            data_collection=SENTRY_DATA_COLLECTION,
         )
 
     app.add_url_rule("/healthz", view_func=HealthView.as_view("healthz"))

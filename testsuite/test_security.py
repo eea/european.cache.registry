@@ -186,10 +186,22 @@ def test_stock_download_extra_hosts(app):
         assert stocks.download_stocks_file(API_URL, url, True) == b"zip"
 
 
-def test_sentry_does_not_send_pii():
-    with mock.patch("sentry_sdk.init") as init:
+def test_sentry_does_not_collect_personal_data():
+    import sentry_sdk
+
+    try:
         create_app(dict(TEST_CONFIG, SENTRY_DSN="https://key@sentry.example/1"))
-    assert init.call_args.kwargs["send_default_pii"] is False
+        client = sentry_sdk.get_client()
+        assert client.is_active()
+        assert "flask" in client.integrations
+        collection = client.options["data_collection"]
+        assert collection["user_info"] is False
+        assert collection["http_bodies"] == []
+        assert collection["cookies"]["mode"] == "off"
+        assert collection["url_query_params"]["mode"] == "off"
+        assert collection["database_query_data"] is False
+    finally:
+        sentry_sdk.init(dsn=None)
 
 
 def test_entrypoint_never_starts_debug_server():

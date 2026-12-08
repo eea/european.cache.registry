@@ -10,8 +10,14 @@ FGAS = "FGAS"
 
 SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
 
+# SQLAlchemy 2.1 maps plain "postgresql" to the psycopg 3 driver; the app uses
+# psycopg2 (psycopg 3's typed parameters break integer = string comparisons).
+DB_SCHEMA = os.environ.get("DB_SCHEMA", "sqlite")
+if DB_SCHEMA == "postgresql":
+    DB_SCHEMA = "postgresql+psycopg2"
+
 SQLALCHEMY_DATABASE_URI = "{schema}://{user}:{pwd}@{host}/{dbname}".format(
-    schema=os.environ.get("DB_SCHEMA", "sqlite"),
+    schema=DB_SCHEMA,
     user=os.environ.get("DB_USER", ""),
     pwd=os.environ.get("DB_PASS", ""),
     host=os.environ.get("DB_HOST", ""),
