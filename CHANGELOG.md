@@ -1,6 +1,40 @@
 Changelog
 =========
 
+4.0.0 - (2026-12-17)
+--------------------
+* Security: every route needs the API token, including the exports,
+  /settings and /healthz; fail closed when API_TOKEN is not set, compare
+  tokens in constant time; API_TOKEN can hold several comma-separated tokens
+  (rotation without downtime)
+* Security: remove Flask-Admin, the SQL debug output and the
+  /sync/fgases_debug_noneu HTTP route (the CLI command is kept); the
+  entrypoint no longer starts the Flask debug server (DEBUG)
+* Security: verify the TLS certificates of outgoing requests by default
+  (HTTPS_VERIFY=False to disable, REQUESTS_CA_BUNDLE for internal CAs);
+  timeout on all upstream requests (HTTP_TIMEOUT); the stocks download link
+  may only point to the STOCKS_API_URL host or STOCKS_DOWNLOAD_HOSTS
+* Security: write the Excel export values as text (no formulas); limit the
+  request size (MAX_UPLOAD_SIZE_MB); no-store and nosniff headers; generic
+  sync error messages; keep personal data out of Sentry
+* Upgrade all packages: SQLAlchemy 2.1 (still psycopg2), sentry-sdk 3,
+  pandas 3.1, Scrapy 2.20, Flask 3.1.3; remove Flask-Script
+* Docker image: Docker Hardened Images (dhi.io) base, multi-stage build,
+  runs as a non-root user (uid 1000) with read-only code, can run with a
+  read-only root filesystem (logs to stderr by default: LOG_FILE and
+  UPDATES_LOG_FILE empty; migration marker in /tmp); wait for Postgres
+  without netcat; health check on /healthz with the API token; security
+  updates installed over HTTPS (the Jenkins agents get 403 Forbidden on plain
+  HTTP to dhi.io)
+* Jenkins pipeline: build, tests, smoke test, Trivy scan, release of X.Y.Z
+  tags to Docker Hub; the Jenkins docker login is never copied into the
+  image; Dependabot updates; remove the Travis configuration
+* Deploying this version: monitoring and Kubernetes probes must send the API
+  token to /healthz; mount a tmpfs/emptyDir on /tmp and make the volumes
+  writable by uid 1000; set HTTPS_VERIFY=False only if a service has no
+  valid certificate
+  [dianaboiangiu]
+
 3.0.10 - (2026-11-23)
 ---------------------
 * Move Patches to database
