@@ -22,3 +22,7 @@ export_json_stocks.json
 Jenkinsfile
 test/
 .trivyignore
+
+# Jenkins workspace: the per-build docker login (DOCKER_CONFIG), it holds
+# the registry credentials and must never be copied into an image
+.docker/

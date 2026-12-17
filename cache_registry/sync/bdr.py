@@ -23,13 +23,19 @@ def check_no_represent(undertaking):
         return True
 
 
-def do_bdr_request(url, params=None, method="get"):
+def do_bdr_request(url, params=None, method="get", data=None):
+    """params go in the query string, data in the body (POST)."""
     auth = get_auth("BDR_ENDPOINT_USER", "BDR_ENDPOINT_PASSWORD")
     ssl_verify = current_app.config["HTTPS_VERIFY"]
     response = None
     try:
         response = getattr(requests, method)(
-            url, params=params, auth=auth, verify=ssl_verify, timeout=request_timeout()
+            url,
+            params=params,
+            data=data,
+            auth=auth,
+            verify=ssl_verify,
+            timeout=request_timeout(),
         )
     except requests.ConnectionError:
         error_message = f"BDR was unreachable - {datetime.now()}"
@@ -148,7 +154,8 @@ def update_bdr_col_name(undertaking):
         }
 
         url = endpoint + "/api/update_organisation_name"
-        response = do_bdr_request(url, params)
+        # it changes data in BDR: a POST, the values in the request body
+        response = do_bdr_request(url, data=params, method="post")
         error_message = ""
         if response is not None:
             try:

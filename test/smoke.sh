@@ -30,15 +30,17 @@ fail() {
 trap cleanup EXIT
 
 docker network create "$NET" > /dev/null
-docker run -d --name "$DB" --network "$NET" \
+# Hosts are short network aliases: the container names hold the Jenkins build tag
+# and can be longer than a DNS label (63 characters), which does not resolve.
+docker run -d --name "$DB" --network "$NET" --network-alias db \
   -e POSTGRES_USER=ecr -e POSTGRES_PASSWORD=ecr -e POSTGRES_DB=ecr \
   "$POSTGRES_IMAGE" > /dev/null
 
 docker run -d --name "$APP" --network "$NET" \
   --read-only --tmpfs /tmp \
   -e FLASK_APP=cache_registry/app.py \
-  -e POSTGRES_ADDR="$DB" \
-  -e DB_SCHEMA=postgresql -e DB_HOST="$DB" \
+  -e POSTGRES_ADDR=db \
+  -e DB_SCHEMA=postgresql -e DB_HOST=db \
   -e DB_USER=ecr -e DB_PASS=ecr -e DB_NAME=ecr \
   -e API_TOKEN="$TOKEN" \
   "$IMAGE" > /dev/null
