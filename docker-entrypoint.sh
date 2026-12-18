@@ -20,12 +20,16 @@ done
 # The "migrations already ran" marker lives in a writable dir (default /tmp,
 # mount a tmpfs/emptyDir there when the root filesystem is read-only).
 # A .skip-db-init in the work dir (e.g. dev bind mount) still skips migrations.
+# The marker is written only AFTER a successful upgrade: a failed upgrade
+# must be retried on the next start, not skipped. Concurrent upgrades from
+# several replicas are serialized by a Postgres advisory lock in
+# migrations/env.py, so running the upgrade on every start is safe.
 DB_INIT_MARKER="${STATE_DIR:-/tmp}/.skip-db-init"
 
 if [ ! -e .skip-db-init ] && [ ! -e "$DB_INIT_MARKER" ]; then
-  touch "$DB_INIT_MARKER"
   echo "Running DB CMD: python -m flask db upgrade head"
   python -m flask db upgrade head
+  touch "$DB_INIT_MARKER"
 fi
 
 if [ -z "$1" ]; then

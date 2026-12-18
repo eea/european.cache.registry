@@ -1,6 +1,14 @@
 Changelog
 =========
 
+4.0.1 - (2026-12-18)
+--------------------
+* Fix: the entrypoint wrote the "migrations done" marker before running
+  `flask db upgrade`, so a failed upgrade was skipped on the next container
+  restart; the marker is now written only after a successful upgrade
+* Fix: serialize concurrent migrations (several replicas starting at once)
+  with a Postgres advisory lock in migrations/env.py
+
 4.0.0 - (2026-12-17)
 --------------------
 * Security: every route needs the API token, including the exports,

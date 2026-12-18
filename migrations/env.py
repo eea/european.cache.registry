@@ -6,6 +6,10 @@ from logging.config import fileConfig
 from flask import current_app
 
 from alembic import context
+from sqlalchemy import text
+
+# Arbitrary constant, unique to this app's migrations
+MIGRATION_LOCK_KEY = 7201843150
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -72,15 +76,38 @@ def run_migrations_online():
     connectable = current_app.extensions["migrate"].db.get_engine()
 
     with connectable.connect() as connection:
-        context.configure(
-            connection=connection,
-            target_metadata=target_metadata,
-            process_revision_directives=process_revision_directives,
-            **current_app.extensions["migrate"].configure_args
-        )
+        lock = connection.dialect.name == "postgresql"
+        if lock:
+            # Serialize concurrent upgrades (several replicas starting at
+            # once): the others wait here, then find the DB already at head.
+            # Session-level lock: it survives the commit below; the commit
+            # ends the implicit transaction so Alembic opens (and commits)
+            # its own. Released explicitly in `finally` (a pooled connection
+            # is not really closed), and by Postgres if the process dies.
+            logger.info("Waiting for the migration advisory lock...")
+            connection.execute(
+                text("SELECT pg_advisory_lock(:key)"), {"key": MIGRATION_LOCK_KEY}
+            )
+            connection.commit()
 
-        with context.begin_transaction():
-            context.run_migrations()
+        try:
+            context.configure(
+                connection=connection,
+                target_metadata=target_metadata,
+                process_revision_directives=process_revision_directives,
+                **current_app.extensions["migrate"].configure_args
+            )
+
+            with context.begin_transaction():
+                context.run_migrations()
+        finally:
+            if lock:
+                connection.rollback()
+                connection.execute(
+                    text("SELECT pg_advisory_unlock(:key)"),
+                    {"key": MIGRATION_LOCK_KEY},
+                )
+                connection.commit()
 
 
 if context.is_offline_mode():
